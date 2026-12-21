@@ -111,7 +111,15 @@
 
   // ---------- Запити до бекенду ----------
 
+  var backendId = '';
+
+  /** Задає бекенд організатора за кодом розгортання (з посилання). */
+  function setBackend(id) {
+    backendId = window.BackendLink.isId(id) ? id : '';
+  }
+
   function apiUrl() {
+    if (backendId) return window.BackendLink.urlFromId(backendId);
     var configured = (window.WISHLIST_CONFIG && window.WISHLIST_CONFIG.apiUrl) || '';
     if (configured) return configured;
     var host = window.location.hostname;
@@ -229,6 +237,9 @@
     safeLink: safeLink,
     formatDate: formatDate,
     api: api,
+    setBackend: setBackend,
+    backendId: function () { return backendId; },
+    hasBackend: function () { return !!apiUrl(); },
     loadThemeAssets: loadThemeAssets,
     safeTheme: safeTheme,
     themeTexts: themeTexts,

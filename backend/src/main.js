@@ -5,7 +5,7 @@
  */
 
 var SHEETS = {
-  Events: ['id', 'name', 'date', 'budget', 'deadline', 'autoDraw', 'siteUrl', 'themeJson', 'status', 'createdAt', 'drawnAt', 'lang'],
+  Events: ['id', 'name', 'date', 'budget', 'deadline', 'autoDraw', 'siteUrl', 'themeJson', 'status', 'createdAt', 'drawnAt', 'lang', 'apiId'],
   Participants: ['eventId', 'id', 'email', 'name', 'tokenHash', 'wishlistJson', 'dontGift', 'submittedAt', 'invitedAt', 'givesTo', 'resultSentAt'],
   Themes: ['id', 'name', 'json', 'savedAt']
 };
@@ -44,15 +44,14 @@ var CHRISTMAS_EMAIL_EN = {
 
 // ---------- Вхідні точки ----------
 
-/** Запустіть один раз у редакторі Apps Script: створює аркуші й просить дозволи. */
+/**
+ * Запасний спосіб для редактора Apps Script: створює аркуші й просить дозволи.
+ * Звичайний шлях: меню таблиці «Wishlist → Налаштувати» (воно ще й створює ключ організатора).
+ */
 function setup() {
   Object.keys(SHEETS).forEach(function (name) { sheet_(name); });
   MailApp.getRemainingDailyQuota();
-  var key = PropertiesService.getScriptProperties().getProperty('ORGANIZER_KEY');
-  if (!key || key.length < 12) {
-    throw new Error('Додайте у «Налаштування проєкту» → «Властивості скрипта» властивість ORGANIZER_KEY: ваш секретний ключ, щонайменше 12 символів.');
-  }
-  return 'Готово: аркуші створено, ключ знайдено.';
+  return 'Готово. Тепер у таблиці відкрийте меню «Wishlist → Налаштувати».';
 }
 
 function doGet() {
@@ -227,7 +226,7 @@ function deleteRows_(name, rows) {
 function requireOrganizer_(key) {
   var stored = PropertiesService.getScriptProperties().getProperty('ORGANIZER_KEY');
   if (!stored || stored.length < 12) {
-    fail_(L_('Ключ організатора не налаштовано. Додайте властивість ORGANIZER_KEY у властивостях скрипта.', 'The organizer key is not set up. Add the ORGANIZER_KEY property in the script properties.'));
+    fail_(L_('Ключ організатора ще не створено. У таблиці відкрийте меню «Wishlist → Налаштувати».', 'The organizer key has not been created yet. In the sheet, open the “Wishlist → Set up” menu.'));
   }
   var cache = CacheService.getScriptCache();
   var fails = Number(cache.get('loginFails') || 0);
@@ -390,6 +389,12 @@ function siteUrl_(value) {
   return url.charAt(url.length - 1) === '/' ? url : url + '/';
 }
 
+/** Код розгортання веб-додатка організатора: потрапляє в посилання учасників. */
+function apiId_(value) {
+  var id = String(value || '');
+  return /^[A-Za-z0-9_-]{20,200}$/.test(id) ? id : '';
+}
+
 function createEvent_(req) {
   var name = oneLine_(req.name, LIMITS.eventName);
   if (!name) fail_(L_('Вкажіть назву заходу.', 'Enter the event name.'));
@@ -406,7 +411,8 @@ function createEvent_(req) {
     status: 'collecting',
     createdAt: now_(),
     drawnAt: '',
-    lang: REQ_LANG
+    lang: REQ_LANG,
+    apiId: apiId_(req.apiId)
   };
   append_('Events', event);
   return { event: eventSummary_(event, []) };
@@ -562,7 +568,7 @@ function sendLink_(event, p, reminder) {
   blocks.push({
     type: 'button',
     text: P_(lang, 'Заповнити список бажань', 'Fill in my wishlist'),
-    url: event.siteUrl + 'wish.html#t=' + token
+    url: event.siteUrl + 'wish.html#' + (event.apiId ? 'a=' + event.apiId + '&' : '') + 't=' + token
   });
   blocks.push({ type: 'note', text: P_(lang,
     'Це ваше персональне посилання, реєстрація не потрібна. Не пересилайте його іншим: за ним відкривається саме ваш список. Попередні посилання більше не діють.',
@@ -799,4 +805,132 @@ function saveWish_(req) {
     }
   }
   return wishView_(event, me);
+}
+
+// ---------- Швидке налаштування з меню таблиці ----------
+
+/** Адреса сайту. Для власної копії сайту задайте властивість скрипта SITE_URL. */
+var DEFAULT_SITE_URL = 'https://ivanpavlenko373.github.io/wishlist/';
+
+/** Додає меню «Wishlist» у таблицю. Запускається само під час відкриття таблиці. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Wishlist')
+    .addItem('Налаштувати / Set up', 'showSetup')
+    .addItem('Новий ключ організатора / New organizer key', 'resetOrganizerKey')
+    .addToUi();
+}
+
+function uiLang_() {
+  var locale = '';
+  try { locale = String(Session.getActiveUserLocale() || ''); } catch (err) { locale = ''; }
+  return /^(uk|ru|be)/i.test(locale) ? 'uk' : 'en';
+}
+
+function generateKey_() {
+  var hex = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32);
+  return hex.replace(/(.{4})(?=.)/g, '$1-');
+}
+
+function siteBase_() {
+  var custom = PropertiesService.getScriptProperties().getProperty('SITE_URL');
+  if (custom) {
+    try { return siteUrl_(custom); } catch (err) { /* некоректна адреса: беремо стандартну */ }
+  }
+  return DEFAULT_SITE_URL;
+}
+
+/** Код розгортання з адреси веб-додатка (…/exec) або порожній рядок. */
+function deploymentId_(url) {
+  var m = /^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/([A-Za-z0-9_-]{20,200})\/exec\/?(?:[?#].*)?$/.exec(String(url || '').trim());
+  return m ? m[1] : '';
+}
+
+/**
+ * Викликається з вікна налаштування. Повертає посилання на панель організатора.
+ * pasted: адреса веб-додатка, яку вставив організатор, або порожньо (тоді скрипт шукає її сам).
+ */
+function setupFindPanel(pasted) {
+  var url = String(pasted || '').trim();
+  if (!url) {
+    try { url = ScriptApp.getService().getUrl() || ''; } catch (err) { url = ''; }
+  }
+  var id = deploymentId_(url);
+  return { panelUrl: id ? siteBase_() + 'admin.html#a=' + id : '', pasted: !!String(pasted || '').trim() };
+}
+
+/** Меню «Налаштувати»: створює аркуші, ключ організатора й показує подальші кроки. */
+function showSetup() {
+  Object.keys(SHEETS).forEach(function (name) { sheet_(name); });
+  MailApp.getRemainingDailyQuota();
+  var props = PropertiesService.getScriptProperties();
+  var existing = props.getProperty('ORGANIZER_KEY');
+  var newKey = '';
+  if (!existing || existing.length < 12) {
+    newKey = generateKey_();
+    props.setProperty('ORGANIZER_KEY', newKey);
+  }
+  var data = { lang: uiLang_(), newKey: newKey, panelUrl: setupFindPanel('').panelUrl };
+  var html = HtmlService.createHtmlOutput(setupDialogHtml_(data)).setWidth(560).setHeight(600);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Wishlist');
+}
+
+/** Меню «Новий ключ»: замінює ключ організатора. Старий перестає діяти. */
+function resetOrganizerKey() {
+  var ui = SpreadsheetApp.getUi();
+  var uk = uiLang_() === 'uk';
+  var answer = ui.alert('Wishlist',
+    uk ? 'Створити новий ключ організатора? Старий ключ перестане діяти.' : 'Create a new organizer key? The old key will stop working.',
+    ui.ButtonSet.YES_NO);
+  if (answer !== ui.Button.YES) return;
+  var key = generateKey_();
+  PropertiesService.getScriptProperties().setProperty('ORGANIZER_KEY', key);
+  CacheService.getScriptCache().remove('loginFails');
+  ui.alert('Wishlist',
+    (uk ? 'Новий ключ організатора (збережіть його, більше він не показуватиметься):' : 'New organizer key (save it, it will not be shown again):') + '\n\n' + key,
+    ui.ButtonSet.OK);
+}
+
+function setupDialogHtml_(data) {
+  var json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+  return [
+    '<!DOCTYPE html><html><head><base target="_blank"><meta charset="utf-8"><style>',
+    'body{font-family:Arial,sans-serif;font-size:14px;line-height:1.45;color:#22302a;margin:0;padding:4px 6px}',
+    'h2{font-size:16px;margin:16px 0 6px;color:#b3261e}h2:first-child{margin-top:0}',
+    'p{margin:0 0 8px}ol{margin:0 0 8px;padding-left:20px}li{margin-bottom:3px}',
+    '.box{background:#fffaf2;border:1px solid #e3d5bd;border-radius:8px;padding:10px 12px;margin:0 0 8px}',
+    '.key{font-family:Consolas,monospace;font-size:15px;font-weight:bold;word-break:break-all;user-select:all}',
+    'input{width:100%;box-sizing:border-box;font-size:13px;padding:8px;border:1px solid #b9ad97;border-radius:6px;margin:0 0 8px}',
+    'button{font-size:14px;font-weight:bold;padding:8px 14px;border-radius:6px;border:1px solid #b3261e;background:#b3261e;color:#fff;cursor:pointer}',
+    'button.ghost{background:#fff;color:#22302a;border-color:#b9ad97}',
+    '.ok{color:#1b6e3c;font-weight:bold}.err{color:#a3211a}.muted{color:#56665e;font-size:13px}a{color:#b3261e;word-break:break-all}',
+    '</style></head><body><div id="root"></div><script>',
+    'var DATA = ' + json + ';',
+    'var T = DATA.lang === "uk" ? {',
+    ' keyTitle:"1. Ваш ключ організатора", keyNew:"Збережіть його в надійному місці, наприклад у менеджері паролів. Він показується лише зараз.", keyOld:"Ключ уже створено раніше. Якщо ви його загубили, закрийте це вікно й оберіть у меню Wishlist пункт «Новий ключ організатора».",',
+    ' deployTitle:"2. Увімкніть бекенд", deploySteps:["У меню таблиці оберіть «Розширення → Apps Script».","Угорі праворуч натисніть «Розгорнути → Нове розгортання».","Біля «Вибрати тип» натисніть шестерню й оберіть «Веб-додаток».","«Виконувати як»: Я. «Хто має доступ»: Усі.","Натисніть «Розгорнути» і скопіюйте «URL веб-додатка»."],',
+    ' deployNote:"«Усі» означає лише те, що сайт може звертатися до бекенду. Таблицю ніхто, крім вас, не бачить.",',
+    ' pasteTitle:"3. Вставте сюди URL веб-додатка", pastePlaceholder:"https://script.google.com/macros/s/…/exec", pasteButton:"Отримати посилання на панель", wait:"Зачекайте…",',
+    ' bad:"Це не схоже на URL веб-додатка. Він починається з https://script.google.com/macros/s/ і закінчується на /exec.",',
+    ' doneTitle:"Готово! Ваша панель організатора", doneText:"Відкрийте це посилання, додайте його в закладки й увійдіть зі своїм ключем:", copy:"Копіювати посилання", copied:"Скопійовано ✓", again:"Вставити іншу адресу"',
+    '} : {',
+    ' keyTitle:"1. Your organizer key", keyNew:"Save it somewhere safe, for example in a password manager. It is shown only now.", keyOld:"The key was created earlier. If you lost it, close this window and choose “New organizer key” in the Wishlist menu.",',
+    ' deployTitle:"2. Turn on the backend", deploySteps:["In the sheet menu choose “Extensions → Apps Script”.","At the top right click “Deploy → New deployment”.","Next to “Select type” click the gear and choose “Web app”.","“Execute as”: Me. “Who has access”: Anyone.","Click “Deploy” and copy the “Web app URL”."],',
+    ' deployNote:"“Anyone” only means that the site can talk to the backend. Nobody but you can see the sheet.",',
+    ' pasteTitle:"3. Paste the web app URL here", pastePlaceholder:"https://script.google.com/macros/s/…/exec", pasteButton:"Get my panel link", wait:"Please wait…",',
+    ' bad:"This does not look like a web app URL. It starts with https://script.google.com/macros/s/ and ends with /exec.",',
+    ' doneTitle:"Done! Your organizer panel", doneText:"Open this link, bookmark it and sign in with your key:", copy:"Copy link", copied:"Copied ✓", again:"Paste a different address"',
+    '};',
+    'function el(tag, cls, text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}',
+    'var root=document.getElementById("root");',
+    'function keyBlock(){root.appendChild(el("h2",null,T.keyTitle));if(DATA.newKey){var b=el("div","box");b.appendChild(el("div","key",DATA.newKey));root.appendChild(b);root.appendChild(el("p",null,T.keyNew));}else{root.appendChild(el("p","muted",T.keyOld));}}',
+    'function done(url){root.textContent="";keyBlock();root.appendChild(el("h2","ok",T.doneTitle));root.appendChild(el("p",null,T.doneText));var b=el("div","box");var a=el("a",null,url);a.href=url;a.target="_blank";a.rel="noopener";b.appendChild(a);root.appendChild(b);',
+    ' var c=el("button",null,T.copy);c.onclick=function(){var i=el("input");i.value=url;root.appendChild(i);i.select();try{document.execCommand("copy");c.textContent=T.copied;}catch(e){}root.removeChild(i);};root.appendChild(c);',
+    ' root.appendChild(document.createTextNode(" "));var g=el("button","ghost",T.again);g.onclick=function(){form("");};root.appendChild(g);}',
+    'function form(msg){root.textContent="";keyBlock();root.appendChild(el("h2",null,T.deployTitle));var ol=el("ol");T.deploySteps.forEach(function(s){ol.appendChild(el("li",null,s));});root.appendChild(ol);root.appendChild(el("p","muted",T.deployNote));',
+    ' root.appendChild(el("h2",null,T.pasteTitle));var i=el("input");i.type="url";i.placeholder=T.pastePlaceholder;root.appendChild(i);if(msg)root.appendChild(el("p","err",msg));',
+    ' var b=el("button",null,T.pasteButton);b.onclick=function(){var v=i.value.trim();if(!v){form(T.bad);return;}b.disabled=true;b.textContent=T.wait;',
+    '  google.script.run.withSuccessHandler(function(r){if(r&&r.panelUrl)done(r.panelUrl);else form(T.bad);}).withFailureHandler(function(){form(T.bad);}).setupFindPanel(v);};root.appendChild(b);}',
+    'if(DATA.panelUrl)done(DATA.panelUrl);else form("");',
+    '</script></body></html>'
+  ].join('\n');
 }

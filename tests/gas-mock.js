@@ -16,6 +16,7 @@ function createGas(options) {
     props: { ORGANIZER_KEY: opts.key },
     cache: {},
     logs: [],
+    alerts: [],
     sheets
   };
 
@@ -58,7 +59,16 @@ function createGas(options) {
 
   const context = {
     console: { error: (m) => state.logs.push(String(m)), log: (m) => state.logs.push(String(m)) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet },
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => spreadsheet,
+      getUi: () => ({
+        ButtonSet: { YES_NO: 'YES_NO', OK: 'OK' },
+        Button: { YES: 'YES' },
+        createMenu: (name) => { const menu = { name, items: [], addItem(label, fn) { this.items.push({ label, fn }); return this; }, addToUi() { state.menu = this; } }; return menu; },
+        showModalDialog: (output, title) => { state.dialog = { html: output.html, title }; },
+        alert: (title, text) => { state.alerts.push(text); return 'YES'; }
+      })
+    },
     MailApp: {
       getRemainingDailyQuota: () => state.quota,
       sendEmail(message) {
@@ -76,13 +86,16 @@ function createGas(options) {
         remove: (k) => { delete state.cache[k]; }
       })
     },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => state.props[k] || null }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => state.props[k] || null, setProperty: (k, v) => { state.props[k] = String(v); } }) },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, text) => Array.from(crypto.createHash('sha256').update(text, 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)),
       getUuid: () => crypto.randomUUID()
     },
+    ScriptApp: { getService: () => ({ getUrl: () => state.webAppUrl || null }) },
+    Session: { getActiveUserLocale: () => state.locale || 'uk' },
+    HtmlService: { createHtmlOutput: (html) => ({ html, setWidth() { return this; }, setHeight() { return this; } }) },
     ContentService: {
       MimeType: { JSON: 'json', TEXT: 'text' },
       createTextOutput: (text) => ({ text, setMimeType() { return this; }, getContent() { return this.text; } })
@@ -105,7 +118,7 @@ function createGas(options) {
   /** Токен з останнього листа з посиланням для цієї адреси. */
   function tokenFor(email) {
     for (let i = state.mail.length - 1; i >= 0; i--) {
-      const m = /#t=([0-9a-f]{64})/.exec(state.mail[i].htmlBody);
+      const m = /[#&;]t=([0-9a-f]{64})/.exec(state.mail[i].htmlBody);
       if (state.mail[i].to === email && m) return m[1];
     }
     return null;

@@ -27,6 +27,35 @@
     themeUi: emptyThemeUi()
   };
 
+  // Код розгортання бекенду: не секрет і не персональні дані, тому його можна запам'ятати.
+  var BACKEND_KEY = 'wishlist-backend';
+
+  function storedBackend() {
+    try {
+      var id = window.localStorage.getItem(BACKEND_KEY) || '';
+      return window.BackendLink.isId(id) ? id : '';
+    } catch (e) { return ''; }
+  }
+
+  function useBackend(id) {
+    App.setBackend(id);
+    try { window.localStorage.setItem(BACKEND_KEY, id); } catch (e) { /* не критично */ }
+  }
+
+  /** Визначає, з яким бекендом працює панель, і який екран показати першим. */
+  function chooseBackend() {
+    var fromLink = window.BackendLink.parseHash(window.location.hash).a;
+    var saved = storedBackend();
+    if (fromLink && saved && fromLink !== saved) {
+      App.setBackend(saved);
+      state.pendingBackend = fromLink;
+      state.view = 'switch';
+      return;
+    }
+    if (fromLink || saved) useBackend(fromLink || saved);
+    state.view = App.hasBackend() && !/[?&]setup\b/.test(window.location.search) ? 'login' : 'onboard';
+  }
+
   function emptyThemeUi() {
     return { idea: '', mood: '', colors: '', wishes: '', prompt: '', pasted: '', candidate: null, errors: [], warnings: [], device: 'desktop', copied: '' };
   }
@@ -93,7 +122,74 @@
       el('h1', {}, t('admin.title')),
       el('p', { class: 'muted' }, t('admin.loginLead')),
       el('div', { class: 'field' }, [el('label', { for: 'key' }, t('admin.key')), input]),
-      el('button', { type: 'submit', class: 'btn btn-primary', disabled: state.busy }, state.busy ? t('common.wait') : t('admin.login'))
+      el('div', { class: 'actions' }, [
+        el('button', { type: 'submit', class: 'btn btn-primary', disabled: state.busy }, state.busy ? t('common.wait') : t('admin.login')),
+        el('button', { type: 'button', class: 'btn', onclick: function () { setMsg(null); state.view = 'onboard'; render(); } }, t('admin.setupLink'))
+      ]),
+      el('p', { class: 'muted small', style: 'margin-top:12px' }, t('admin.keyLost'))
+    ]);
+  }
+
+  // ---------- Перший запуск ----------
+
+  function renderOnboard() {
+    var config = window.WISHLIST_CONFIG || {};
+    var template = /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/copy$/.test(config.templateUrl || '') ? config.templateUrl : '';
+    var input = el('input', { type: 'url', id: 'backend-link', autocomplete: 'off', placeholder: 'https://script.google.com/macros/s/…/exec' });
+    return [
+      el('section', { class: 'card' }, [
+        el('h1', {}, t('admin.onbTitle')),
+        el('p', {}, t('admin.onbLead')),
+        el('ol', { class: 'steps' }, [
+          el('li', {}, [
+            el('strong', {}, t('admin.onbStep1')),
+            el('p', { class: 'muted' }, t('admin.onbStep1Text')),
+            template
+              ? el('p', {}, el('a', { class: 'btn btn-primary', href: template, target: '_blank', rel: 'noopener noreferrer' }, t('admin.onbCopyButton')))
+              : App.notice('info', t('admin.onbNoTemplate'))
+          ]),
+          el('li', {}, [el('strong', {}, t('admin.onbStep2')), el('p', { class: 'muted' }, t('admin.onbStep2Text'))]),
+          el('li', {}, [el('strong', {}, t('admin.onbStep3')), el('p', { class: 'muted' }, t('admin.onbStep3Text'))]),
+          el('li', {}, [el('strong', {}, t('admin.onbStep4')), el('p', { class: 'muted' }, t('admin.onbStep4Text'))])
+        ])
+      ]),
+      el('form', {
+        class: 'card', novalidate: true,
+        onsubmit: function (e) {
+          e.preventDefault();
+          var id = window.BackendLink.idFromText(input.value);
+          if (!id) { setMsg('error', t('admin.onbBadLink')); render(); return; }
+          useBackend(id);
+          setMsg('success', t('admin.onbConnected'));
+          state.view = 'login';
+          render();
+        }
+      }, [
+        el('h2', {}, t('admin.onbPasteTitle')),
+        el('div', { class: 'field' }, [
+          el('label', { for: 'backend-link' }, [t('admin.onbPasteLabel'), el('span', { class: 'hint' }, t('admin.onbPasteHint'))]),
+          input
+        ]),
+        el('div', { class: 'actions' }, [
+          el('button', { type: 'submit', class: 'btn btn-primary' }, t('admin.onbConnect')),
+          App.hasBackend() ? el('button', { type: 'button', class: 'btn', onclick: function () { setMsg(null); state.view = 'login'; render(); } }, t('admin.onbBackToLogin')) : null
+        ])
+      ])
+    ];
+  }
+
+  /** Посилання веде на інший бекенд, ніж запам'ятаний: питаємо, якому довіряти. */
+  function renderSwitch() {
+    return el('section', { class: 'card' }, [
+      el('h1', {}, t('admin.switchTitle')),
+      App.notice('error', t('admin.switchWarn')),
+      el('div', { class: 'actions' }, [
+        el('button', { type: 'button', class: 'btn btn-primary', onclick: function () { state.pendingBackend = ''; state.view = 'login'; render(); } }, t('admin.switchKeep')),
+        el('button', {
+          type: 'button', class: 'btn',
+          onclick: function () { useBackend(state.pendingBackend); state.pendingBackend = ''; state.view = 'login'; render(); }
+        }, t('admin.switchUse'))
+      ])
     ]);
   }
 
@@ -144,7 +240,7 @@
           e.preventDefault();
           if (!ne.name.trim()) { setMsg('error', t('admin.errEventName')); render(); return; }
           call('createEvent', {
-            name: ne.name, date: ne.date, budget: ne.budget, deadline: ne.deadline, autoDraw: ne.autoDraw, siteUrl: siteUrl()
+            name: ne.name, date: ne.date, budget: ne.budget, deadline: ne.deadline, autoDraw: ne.autoDraw, siteUrl: siteUrl(), apiId: App.backendId()
           }, function (data) {
             state.newEvent = { name: '', date: '', budget: '', deadline: '', autoDraw: true };
             state.events.push(data.event);
@@ -741,6 +837,8 @@
     App.clear(root);
     var body;
     if (!assets) body = el('section', { class: 'card' }, App.notice('error', t('err.network')));
+    else if (state.view === 'onboard') body = renderOnboard();
+    else if (state.view === 'switch') body = renderSwitch();
     else if (state.view === 'login') body = renderLogin();
     else if (state.view === 'events') body = renderEvents();
     else body = renderEvent();
@@ -758,6 +856,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     root = document.getElementById('app');
+    chooseBackend();
     App.onLang(function () {
       if (state.themeUi.pasted && (state.themeUi.errors.length || state.themeUi.candidate)) checkPasted();
       render();

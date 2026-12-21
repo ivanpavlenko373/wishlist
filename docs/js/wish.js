@@ -16,9 +16,11 @@
   var state = { view: 'loading', data: null, error: '', formError: '', saving: false, justSaved: false, editing: false };
   var draft = { name: '', items: [], dontGift: '' };
 
+  /** Читає з адреси код бекенду організатора та персональний токен. */
   function readToken() {
-    var m = /(?:^#|&)t=([0-9a-f]{64})(?:&|$)/.exec(window.location.hash || '');
-    return m ? m[1] : '';
+    var parts = window.BackendLink.parseHash(window.location.hash);
+    App.setBackend(parts.a);
+    return parts.t;
   }
 
   function applyTheme() {

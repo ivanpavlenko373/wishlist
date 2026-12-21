@@ -60,6 +60,6 @@ test('у файлах сайту немає вбудованих скрипті�
   for (const file of fs.readdirSync(path.join(docs, 'js'))) {
     const js = fs.readFileSync(path.join(docs, 'js', file), 'utf8');
     assert.ok(!/\.innerHTML\s*=|insertAdjacentHTML|document\.write|\beval\(/.test(js), file + ': небезпечна вставка HTML');
-    if (file !== 'i18n.js') assert.ok(!/localStorage\.setItem\((?!LANG_KEY)/.test(js), file + ': запис у localStorage');
+    assert.ok(!/localStorage\.setItem\((?!LANG_KEY|BACKEND_KEY)/.test(js), file + ': запис у localStorage');
   }
 });
