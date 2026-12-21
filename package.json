@@ -1,0 +1,11 @@
+{
+  "name": "wishlist",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gift exchange for teams: wishlists, random draw, themed emails. GitHub Pages + Google Apps Script.",
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node tools/build.js && node --test tests/",
+    "dev": "node tools/dev-server.js"
+  }
+}

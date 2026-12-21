@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "christmas",
+  "name": "Різдво",
+  "colors": {
+    "background": "#0f3d2e",
+    "surface": "#fffaf2",
+    "text": "#22302a",
+    "textMuted": "#56665e",
+    "accent": "#b3261e",
+    "onAccent": "#ffffff",
+    "border": "#e3d5bd",
+    "success": "#1b6e3c",
+    "error": "#a3211a"
+  },
+  "fonts": {
+    "heading": "georgia",
+    "body": "system"
+  },
+  "shape": {
+    "radius": "large",
+    "shadow": "soft"
+  },
+  "background": {
+    "type": "gradient",
+    "color": "#0f3d2e",
+    "color2": "#0b2438",
+    "angle": 160
+  },
+  "decor": {
+    "items": [
+      { "kind": "emoji", "emoji": "❄️" },
+      { "kind": "emoji", "emoji": "❄️" },
+      { "kind": "shape", "viewBox": "0 0 24 24", "path": "M12 2 L14.6 9.2 L22 9.6 L16.2 14.3 L18.2 21.6 L12 17.4 L5.8 21.6 L7.8 14.3 L2 9.6 L9.4 9.2 Z", "color": "#f4c95d" },
+      { "kind": "shape", "viewBox": "0 0 24 24", "path": "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z", "color": "#ffffff" }
+    ],
+    "motion": "fall",
+    "count": 26,
+    "speed": "slow",
+    "garland": "lights",
+    "garlandColors": ["#e53935", "#f4c95d", "#43a047", "#42a5f5"]
+  },
+  "texts": {
+    "greeting": "Час загадувати різдвяні бажання!",
+    "subtitle": "Розкажіть, що вас потішить, і ваш таємний дарувальник підготує подарунок до свята.",
+    "submitButton": "Зберегти бажання",
+    "successMessage": "Дякуємо! Ваш список бажань збережено. Коли всі заповнять форму, ви отримаєте лист з іменем людини, якій даруєте подарунок."
+  },
+  "email": {
+    "background": "#0f3d2e",
+    "surface": "#fffaf2",
+    "text": "#22302a",
+    "headerBackground": "#b3261e",
+    "headerText": "#ffffff",
+    "buttonBackground": "#b3261e",
+    "buttonText": "#ffffff",
+    "heading": "Вас запрошено до обміну подарунками!",
+    "intro": "Наближається Різдво, а з ним і наш святковий обмін подарунками. Заповніть свій список бажань, щоб таємний дарувальник знав, чим вас потішити."
+  }
+}

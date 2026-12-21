@@ -1,0 +1,172 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Тема оформлення Wishlist",
+  "description": "Тема це лише дані. Заборонено HTML, CSS, JavaScript і будь-які посилання. Невідомі поля не приймаються.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "name", "colors", "fonts", "shape", "background", "decor", "texts", "email"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Версія формату, завжди 1.",
+      "type": "integer",
+      "enum": [1]
+    },
+    "id": {
+      "description": "Короткий ідентифікатор: малі латинські літери, цифри та дефіс.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "description": "Назва теми українською, звичайний текст.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^<>{}\\\\]*$"
+    },
+    "colors": {
+      "description": "Кольори сайту у форматі #RRGGBB. Увесь текст розміщено на поверхні (surface) або на акценті (accent).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["background", "surface", "text", "textMuted", "accent", "onAccent", "border", "success", "error"],
+      "properties": {
+        "background": { "description": "Тло сторінки.", "$ref": "#/definitions/color" },
+        "surface": { "description": "Поверхня карток і форм.", "$ref": "#/definitions/color" },
+        "text": { "description": "Основний текст на поверхні. Контраст із surface не менше 4.5:1.", "$ref": "#/definitions/color" },
+        "textMuted": { "description": "Другорядний текст на поверхні. Контраст із surface не менше 4.5:1.", "$ref": "#/definitions/color" },
+        "accent": { "description": "Акцент: кнопки, посилання, заголовки. Контраст із surface не менше 4.5:1.", "$ref": "#/definitions/color" },
+        "onAccent": { "description": "Текст на акценті. Контраст з accent не менше 4.5:1.", "$ref": "#/definitions/color" },
+        "border": { "description": "Рамки карток і полів.", "$ref": "#/definitions/color" },
+        "success": { "description": "Текст повідомлень про успіх на поверхні. Контраст із surface не менше 4.5:1.", "$ref": "#/definitions/color" },
+        "error": { "description": "Текст повідомлень про помилку на поверхні. Контраст із surface не менше 4.5:1.", "$ref": "#/definitions/color" }
+      }
+    },
+    "fonts": {
+      "description": "Шрифти лише з вбудованого списку, усі підтримують українську.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["heading", "body"],
+      "properties": {
+        "heading": { "description": "Шрифт заголовків.", "$ref": "#/definitions/font" },
+        "body": { "description": "Шрифт основного тексту.", "$ref": "#/definitions/font" }
+      }
+    },
+    "shape": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["radius", "shadow"],
+      "properties": {
+        "radius": { "description": "Заокруглення кутів.", "type": "string", "enum": ["none", "small", "medium", "large"] },
+        "shadow": { "description": "Тінь карток.", "type": "string", "enum": ["none", "soft", "strong"] }
+      }
+    },
+    "background": {
+      "description": "Тло сторінки. Для type=solid використовується color. Для type=gradient обов'язкові color і color2. Для type=pattern обов'язкові color, pattern і patternColor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "color"],
+      "properties": {
+        "type": { "type": "string", "enum": ["solid", "gradient", "pattern"] },
+        "color": { "description": "Основний колір тла.", "$ref": "#/definitions/color" },
+        "color2": { "description": "Другий колір градієнта.", "$ref": "#/definitions/color" },
+        "angle": { "description": "Кут градієнта в градусах.", "type": "integer", "minimum": 0, "maximum": 360 },
+        "pattern": { "description": "Вбудований візерунок.", "type": "string", "enum": ["dots", "stripes", "grid", "checks"] },
+        "patternColor": { "description": "Колір візерунка.", "$ref": "#/definitions/color" }
+      }
+    },
+    "decor": {
+      "description": "Декорації поверх тла.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "motion", "count", "speed", "garland"],
+      "properties": {
+        "items": {
+          "description": "Від 0 до 6 видів декорацій. Для kind=emoji обов'язкове поле emoji. Для kind=shape обов'язкові viewBox, path і color.",
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["emoji", "shape"] },
+              "emoji": {
+                "description": "Один емодзі або символ, без літер і цифр.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "pattern": "^[^\\u0000-\\u007F]+$"
+              },
+              "viewBox": {
+                "description": "Чотири цілі числа через пробіл, наприклад 0 0 24 24.",
+                "type": "string",
+                "maxLength": 30,
+                "pattern": "^-?[0-9]{1,4} -?[0-9]{1,4} [0-9]{1,4} [0-9]{1,4}$"
+              },
+              "path": {
+                "description": "Лише дані атрибута d для SVG path: команди M L H V C S Q T A Z і числа. Жодних тегів.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1500,
+                "pattern": "^[MmLlHhVvCcSsQqTtAaZz0-9 ,.\\-]+$"
+              },
+              "color": { "description": "Колір фігури.", "$ref": "#/definitions/color" }
+            }
+          }
+        },
+        "motion": { "description": "Рух: падіння, підйом, мерехтіння або без руху.", "type": "string", "enum": ["fall", "rise", "twinkle", "none"] },
+        "count": { "description": "Скільки декорацій одночасно на екрані.", "type": "integer", "minimum": 0, "maximum": 40 },
+        "speed": { "type": "string", "enum": ["slow", "medium", "fast"] },
+        "garland": { "description": "Гірлянда вгорі сторінки: вогники, прапорці або без неї.", "type": "string", "enum": ["none", "lights", "flags"] },
+        "garlandColors": {
+          "description": "Кольори гірлянди, від 1 до 6.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "$ref": "#/definitions/color" }
+        }
+      }
+    },
+    "texts": {
+      "description": "Тексти українською. Лише звичайний текст, без розмітки й посилань.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["greeting", "subtitle", "submitButton", "successMessage"],
+      "properties": {
+        "greeting": { "description": "Привітання над формою вішліста.", "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^<>{}\\\\]*$" },
+        "subtitle": { "description": "Підзаголовок під привітанням.", "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^<>{}\\\\]*$" },
+        "submitButton": { "description": "Підпис кнопки збереження вішліста.", "type": "string", "minLength": 1, "maxLength": 30, "pattern": "^[^<>{}\\\\]*$" },
+        "successMessage": { "description": "Повідомлення після заповнення форми.", "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^<>{}\\\\]*$" }
+      }
+    },
+    "email": {
+      "description": "Оформлення листів. Контраст: text із surface, headerText із headerBackground, buttonText із buttonBackground не менше 4.5:1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["background", "surface", "text", "headerBackground", "headerText", "buttonBackground", "buttonText", "heading", "intro"],
+      "properties": {
+        "background": { "description": "Тло навколо листа.", "$ref": "#/definitions/color" },
+        "surface": { "description": "Тло тексту листа.", "$ref": "#/definitions/color" },
+        "text": { "description": "Текст листа.", "$ref": "#/definitions/color" },
+        "headerBackground": { "description": "Тло шапки листа.", "$ref": "#/definitions/color" },
+        "headerText": { "description": "Текст шапки листа.", "$ref": "#/definitions/color" },
+        "buttonBackground": { "description": "Тло кнопки в листі.", "$ref": "#/definitions/color" },
+        "buttonText": { "description": "Текст кнопки в листі.", "$ref": "#/definitions/color" },
+        "heading": { "description": "Заголовок листа-запрошення.", "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^<>{}\\\\]*$" },
+        "intro": { "description": "Вступ листа-запрошення, одне-два речення.", "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^[^<>{}\\\\]*$" }
+      }
+    }
+  },
+  "definitions": {
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "font": {
+      "type": "string",
+      "enum": ["system", "georgia", "times", "palatino", "verdana", "trebuchet", "tahoma", "courier"]
+    }
+  }
+}
