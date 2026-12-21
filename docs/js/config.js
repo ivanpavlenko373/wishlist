@@ -8,6 +8,6 @@
  *   обслуговує один-єдиний бекенд: адреса веб-додатка Apps Script, що закінчується на /exec.
  */
 window.WISHLIST_CONFIG = {
-  templateUrl: '',
+  templateUrl: 'https://docs.google.com/spreadsheets/d/1m6QD9ZtvorZYr-FpPEFBusI0rVecNpLTIoClyzFEJwE/copy',
   apiUrl: ''
 };
